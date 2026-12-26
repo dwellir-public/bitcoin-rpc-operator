@@ -109,6 +109,17 @@ func TestBaselineMatchesSafeTier(t *testing.T) {
 
 func methodsDocPath(t *testing.T) string {
 	t.Helper()
+	if wd, err := os.Getwd(); err == nil {
+		for dir := wd; ; dir = filepath.Dir(dir) {
+			cand := filepath.Join(dir, "docs", "bitcoin-rpc-methods.md")
+			if _, statErr := os.Stat(cand); statErr == nil {
+				return cand
+			}
+			if parent := filepath.Dir(dir); parent == dir {
+				break
+			}
+		}
+	}
 	_, thisFile, _, ok := runtime.Caller(0)
 	require.True(t, ok)
 	// .../bitcoin-rpc-proxy/internal/policy/ -> repo root is three directories up.
