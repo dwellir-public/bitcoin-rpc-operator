@@ -278,7 +278,7 @@ Juju does not tell a charm which user ran an action, so the event log cannot nam
    juju show-task 42 --utc
    ```
 
-2. Find the command from that time or the second before it. Juju removes old tasks. For those, take the last command for this unit and action before the time of the entry; an action can wait behind other hooks and actions before it runs. `who` is the Juju user and `what` is the command line. With a highly available controller, search each controller machine.
+2. Find the command from that time or the second before it. Juju removes old tasks. For those, take the last command for this unit and action before the time of the entry; an action can wait behind other hooks and actions before it runs. If the same action was queued again during that wait, the last command is the later one, so check for more than one. `who` is the Juju user and `what` is the command line. With a highly available controller, search each controller machine.
 
    ```bash
    juju ssh -m <controller>:controller 0 -- 'sudo zgrep -h "juju run" /var/log/juju/audit*.log*'
