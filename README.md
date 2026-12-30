@@ -266,6 +266,26 @@ Two actions expose it:
 
 Tracked events: `install`, `config-changed`, `upgrade-charm`, `start`, `stop`, and every action (`get-node-help`, `get-node-info`, `print-event-log`, `print-readme`, `restart-node`, `start-node`, `stop-node`). `update-status` is deliberately excluded: it fires automatically every few minutes and would churn the log with no diagnostic value.
 
+Each action's entry carries its Juju task ID, e.g. `restart-node  task=42`. See [Who ran an action](#who-ran-an-action).
+
+### Who ran an action
+
+Juju does not tell a charm which user ran an action, so the event log cannot name one. The audit log of the controller can. To find the user behind an entry:
+
+1. Read the time the action was queued:
+
+   ```bash
+   juju show-task 42 --utc
+   ```
+
+2. Find the command from that time or the second before it. Juju removes old tasks. For those, take the last command for this unit and action before the time of the entry; an action can wait behind other hooks and actions before it runs. If the same action was queued again during that wait, the last command is the later one, so check for more than one. `who` is the Juju user and `what` is the command line. With a highly available controller, search each controller machine.
+
+   ```bash
+   juju ssh -m <controller>:controller 0 -- 'sudo zgrep -h "juju run" /var/log/juju/audit*.log*'
+   ```
+
+This needs access to the controller model, and `auditing-enabled` on the controller, which is the default. An action that a client other than the `juju` command queued has no `juju run` line. People who share a Juju account share its name in the log.
+
 ## Known limitations
 
 - **Mainnet only.** The RPC proxy and the monitor both target `bitcoind`'s mainnet RPC port (`8332`), which the charm pins via `-rpcport`. Selecting another network through `service-args` (`-testnet`, `-signet`, `-regtest`) is not supported: `bitcoind` would still listen on the pinned port, but the rest of the network switch (P2P port, data directory, allowlist relevance) is unhandled. See [docs/TODO.md](./docs/TODO.md) for the open research item.

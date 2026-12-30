@@ -282,13 +282,13 @@ class BitcoinCharm(ops.CharmBase):
 
     def _on_get_node_help_action(self, event: ops.ActionEvent) -> None:
         logger.debug("handling get-node-help action")
-        self._record_event("get-node-help")
+        self._record_event(f"get-node-help  task={event.id}")
         self._set_action_results(event, {"help-output": utils.get_client_help_output()})
 
     def _on_get_node_info_action(self, event: ops.ActionEvent) -> None:
         """Provide information about the node to the action's results."""
         logger.debug("handling get-node-info action")
-        self._record_event("get-node-info")
+        self._record_event(f"get-node-info  task={event.id}")
         # Charm
         self._set_action_results(event, {"charm-version": utils.get_charm_version()})
         # Disk usage
@@ -315,18 +315,18 @@ class BitcoinCharm(ops.CharmBase):
     def _on_print_event_log_action(self, event: ops.ActionEvent) -> None:
         """Print the full recorded event log to the action's results."""
         logger.debug("handling print-event-log action")
-        self._record_event("print-event-log")
+        self._record_event(f"print-event-log  task={event.id}")
         self._set_action_results(event, {"event-log": "\n".join(self._stored.event_log)})
 
     def _on_print_readme_action(self, event: ops.ActionEvent) -> None:
         """Print the README.md file to the action's results."""
         logger.debug("handling print-readme action")
-        self._record_event("print-readme")
+        self._record_event(f"print-readme  task={event.id}")
         self._set_action_results(event, {"readme": utils.get_readme()})
 
     def _on_restart_node_action(self, event: ops.ActionEvent) -> None:
         logger.debug("handling restart-node action")
-        self._record_event("restart-node")
+        self._record_event(f"restart-node  task={event.id}")
         self.unit.status = ops.MaintenanceStatus("Restarting node services...")
         utils.stop_service()
         time.sleep(3)  # Wait for the service to fully stop
@@ -338,7 +338,7 @@ class BitcoinCharm(ops.CharmBase):
 
     def _on_start_node_action(self, event: ops.ActionEvent) -> None:
         logger.debug("handling start-node action")
-        self._record_event("start-node")
+        self._record_event(f"start-node  task={event.id}")
         self.unit.status = ops.MaintenanceStatus("Starting node services...")
         utils.start_service()
         utils.start_monitor()
@@ -348,7 +348,7 @@ class BitcoinCharm(ops.CharmBase):
 
     def _on_stop_node_action(self, event: ops.ActionEvent) -> None:
         logger.debug("handling stop-node action")
-        self._record_event("stop-node")
+        self._record_event(f"stop-node  task={event.id}")
         self.unit.status = ops.MaintenanceStatus("Stopping node services...")
         utils.stop_monitor()
         utils.stop_service()
