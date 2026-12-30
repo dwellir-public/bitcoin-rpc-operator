@@ -7,6 +7,7 @@ import unittest
 from unittest.mock import MagicMock, patch
 
 import ops.testing
+import pytest
 from ops.testing import Context, State, StoredState
 
 import charm as charm_module
@@ -300,7 +301,7 @@ class TestCharm(unittest.TestCase):
     @staticmethod
     def _log_names(log):
         # Names are recoverable from the flat "<timestamp>  <name>" lines.
-        return [line.rsplit("  ", 1)[-1] for line in log]
+        return [line.split("  ")[1] for line in log]
 
     @patch("charm.utils")
     def test_event_log_records_hooks_and_actions_in_order(self, mock_utils):
@@ -445,3 +446,25 @@ class TestEventLogPersistence(unittest.TestCase):
         stored = state_out.get_stored_state("_stored", owner_path="BitcoinCharm")
         names = [line.rsplit("  ", 1)[-1] for line in stored.content["event_log"]]
         self.assertEqual(names, ["install", "config-changed"])
+
+
+@pytest.mark.parametrize(
+    "name",
+    ["get-node-help", "get-node-info", "print-event-log", "print-readme", "restart-node", "start-node", "stop-node"],
+)
+@patch("charm.time.sleep")
+@patch("charm.bitcoin_metadata.collect_upload_metadata", return_value=None)
+@patch("charm.utils")
+def test_each_action_records_its_juju_task(mock_utils, _collect_metadata, _sleep, name):
+    """The task ID leads to the enqueue time, which the controller's audit log maps to a user."""
+    mock_utils.get_version.return_value = "v-test"
+    mock_utils.service_running.return_value = True
+    ctx = Context(BitcoinCharm)
+
+    state = ctx.run(ctx.on.action(name, id="42"), State())
+
+    log = state.get_stored_state("_stored", owner_path="BitcoinCharm").content["event_log"]
+    assert log[-1].endswith(f"  {name}  task=42")
+    results = ctx.action_results or {}
+    if "event-log" in results:
+        assert results["event-log"].endswith(f"  {name}  task=42")

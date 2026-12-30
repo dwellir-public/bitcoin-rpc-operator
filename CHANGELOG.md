@@ -13,7 +13,7 @@ vertical with no changes states `No changes this release.`
 
 ### Charm
 
-- No changes this release.
+- The event log records the Juju task ID of each action, so the user who ran it can be found in the controller's audit log.
 
 ### Proxy
 
