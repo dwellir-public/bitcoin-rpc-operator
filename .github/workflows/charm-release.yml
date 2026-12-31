@@ -11,8 +11,12 @@ on:
         description: Successful Charm Integration workflow run ID
         required: true
         type: string
-      artifact_sha256:
-        description: SHA-256 of the tested charm artifact
+      artifact_sha256_2404:
+        description: SHA-256 of the tested Ubuntu 24.04 charm artifact
+        required: true
+        type: string
+      artifact_sha256_2604:
+        description: SHA-256 of the tested Ubuntu 26.04 charm artifact
         required: true
         type: string
       channel:
@@ -35,6 +39,9 @@ jobs:
     if: github.repository == 'dwellir-public/bitcoin-rpc-operator' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     environment: charmhub-release
+    env:
+      # Every platform in charmcraft.yaml.
+      BASES: '24.04 26.04'
     steps:
       - uses: actions/checkout@v6
         with:
@@ -89,74 +96,98 @@ jobs:
             --source-sha "$SOURCE_SHA" \
             --workflow-path .github/workflows/charm-integration.yml \
             < integration-run.json
-      - name: Download exact integration-tested artifact
+      - name: Download exact integration-tested 24.04 artifact
         uses: actions/download-artifact@v4
         with:
           github-token: ${{ github.token }}
           run-id: ${{ inputs.integration_run_id }}
-          name: tested-charm-${{ inputs.source_sha }}
-          path: release-artifact
-      - name: Verify artifact digest
+          name: tested-charm-${{ inputs.source_sha }}-24.04
+          path: release-artifact/24.04
+      - name: Download exact integration-tested 26.04 artifact
+        uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.integration_run_id }}
+          name: tested-charm-${{ inputs.source_sha }}-26.04
+          path: release-artifact/26.04
+      - name: Verify artifact digests
         env:
-          EXPECTED_SHA256: ${{ inputs.artifact_sha256 }}
+          SHA256_2404: ${{ inputs.artifact_sha256_2404 }}
+          SHA256_2604: ${{ inputs.artifact_sha256_2604 }}
         run: |
           set -euo pipefail
-          [[ "$EXPECTED_SHA256" =~ ^[0-9a-f]{64}$ ]]
-          test "$(find release-artifact -maxdepth 1 -name '*.charm' -type f | wc -l)" = 1
-          artifact=$(find release-artifact -maxdepth 1 -name '*.charm' -type f)
-          echo "$EXPECTED_SHA256  $artifact" | sha256sum --check --strict
+          for base in $BASES; do
+            digest_var="SHA256_${base//./}"
+            expected=${!digest_var}
+            [[ "$expected" =~ ^[0-9a-f]{64}$ ]]
+            test "$(find "release-artifact/$base" -maxdepth 1 -name '*.charm' -type f | wc -l)" = 1
+            artifact="release-artifact/$base/bitcoin-rpc_ubuntu@$base-amd64.charm"
+            echo "$expected  $artifact" | sha256sum --check --strict
+          done
       - name: Install Charmcraft
         run: sudo snap install charmcraft --classic
-      - name: Upload exact artifact
-        id: upload
+      - name: Upload exact artifacts
         env:
           CHARMCRAFT_AUTH: ${{ secrets.CHARMHUB_TOKEN }}
         run: |
           set -euo pipefail
-          artifact=$(find release-artifact -maxdepth 1 -name '*.charm' -type f)
-          output=$(charmcraft upload --format=json "$artifact")
-          revision=$(python3 -c 'import json,sys; value=json.load(sys.stdin).get("revision"); isinstance(value,int) and value > 0 or sys.exit("Charmcraft upload JSON has no positive integer revision"); print(value)' <<<"$output")
-          echo "revision=$revision" >> "$GITHUB_OUTPUT"
-          echo "artifact=$artifact" >> "$GITHUB_OUTPUT"
-      - name: Attach exact artifact and provenance to unified release
+          for base in $BASES; do
+            output=$(charmcraft upload --format=json "release-artifact/$base/bitcoin-rpc_ubuntu@$base-amd64.charm")
+            revision=$(python3 -c 'import json,sys; value=json.load(sys.stdin).get("revision"); isinstance(value,int) and value > 0 or sys.exit("Charmcraft upload JSON has no positive integer revision"); print(value)' <<<"$output")
+            echo "REVISION_${base//./}=$revision" >> "$GITHUB_ENV"
+          done
+      - name: Attach exact artifacts and provenance to unified release
         env:
           GH_TOKEN: ${{ github.token }}
-          REVISION: ${{ steps.upload.outputs.revision }}
           SOURCE_SHA: ${{ inputs.source_sha }}
           CHANNEL: ${{ inputs.channel }}
-          EXPECTED_SHA256: ${{ inputs.artifact_sha256 }}
-          ARTIFACT: ${{ steps.upload.outputs.artifact }}
+          SHA256_2404: ${{ inputs.artifact_sha256_2404 }}
+          SHA256_2604: ${{ inputs.artifact_sha256_2604 }}
           INTEGRATION_RUN_ID: ${{ inputs.integration_run_id }}
         run: |
           set -euo pipefail
-          python3 .github/scripts/write_charm_provenance.py \
-            --artifact "$ARTIFACT" \
-            --artifact-sha256 "$EXPECTED_SHA256" \
-            --channel "$CHANNEL" \
-            --revision "$REVISION" \
-            --integration-run-id "$INTEGRATION_RUN_ID" \
-            --release-tag "$RELEASE_TAG" \
-            --source-sha "$SOURCE_SHA" \
-            --output bitcoin-rpc-charm-provenance.json
-          gh release upload "$RELEASE_TAG" "$ARTIFACT" bitcoin-rpc-charm-provenance.json --clobber
-      - name: Release exact revision
+          assets=()
+          for base in $BASES; do
+            digest_var="SHA256_${base//./}"
+            revision_var="REVISION_${base//./}"
+            artifact="release-artifact/$base/bitcoin-rpc_ubuntu@$base-amd64.charm"
+            provenance="bitcoin-rpc-charm-provenance-$base.json"
+            python3 .github/scripts/write_charm_provenance.py \
+              --artifact "$artifact" \
+              --artifact-sha256 "${!digest_var}" \
+              --channel "$CHANNEL" \
+              --revision "${!revision_var}" \
+              --integration-run-id "$INTEGRATION_RUN_ID" \
+              --release-tag "$RELEASE_TAG" \
+              --source-sha "$SOURCE_SHA" \
+              --output "$provenance"
+            assets+=("$artifact" "$provenance")
+          done
+          gh release upload "$RELEASE_TAG" "${assets[@]}" --clobber
+      - name: Release exact revisions
         env:
           CHARMCRAFT_AUTH: ${{ secrets.CHARMHUB_TOKEN }}
-          REVISION: ${{ steps.upload.outputs.revision }}
           CHANNEL: ${{ inputs.channel }}
-        run: charmcraft release bitcoin-rpc --revision "$REVISION" --channel "$CHANNEL"
-      - name: Verify published revision
+        run: |
+          set -euo pipefail
+          for base in $BASES; do
+            revision_var="REVISION_${base//./}"
+            charmcraft release bitcoin-rpc --revision "${!revision_var}" --channel "$CHANNEL"
+          done
+      - name: Verify published revisions
         env:
           CHARMCRAFT_AUTH: ${{ secrets.CHARMHUB_TOKEN }}
-          REVISION: ${{ steps.upload.outputs.revision }}
           CHANNEL: ${{ inputs.channel }}
         run: |
           set -euo pipefail
           charmcraft status bitcoin-rpc --format=json > charmhub-status.json
-          python3 .github/scripts/verify_charmhub_release.py \
-            --revision "$REVISION" \
-            --channel "$CHANNEL" \
-            --base-name ubuntu \
-            --base-channel 24.04 \
-            --architecture amd64 \
-            < charmhub-status.json
+          for base in $BASES; do
+            revision_var="REVISION_${base//./}"
+            python3 .github/scripts/verify_charmhub_release.py \
+              --revision "${!revision_var}" \
+              --channel "$CHANNEL" \
+              --base-name ubuntu \
+              --base-channel "$base" \
+              --architecture amd64 \
+              < charmhub-status.json
+          done

@@ -14,6 +14,7 @@ vertical with no changes states `No changes this release.`
 ### Charm
 
 - The event log records the Juju task ID of each action, so the user who ran it can be found in the controller's audit log.
+- The charm can be deployed on Ubuntu 26.04.
 
 ### Proxy
 

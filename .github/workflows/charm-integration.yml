@@ -33,7 +33,11 @@ jobs:
       github.repository == 'dwellir-public/bitcoin-rpc-operator' &&
       github.ref == 'refs/heads/main' &&
       github.sha == inputs.source_sha
-    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        base: ['24.04', '26.04']
+    runs-on: ubuntu-${{ matrix.base }}
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@v6
@@ -66,11 +70,12 @@ jobs:
           sudo snap install juju --channel=3.6/stable --classic
           sudo snap install charmcraft --classic
           sudo snap install astral-uv --classic
-      - run: juju bootstrap localhost
-      - run: charmcraft pack --destructive-mode --platform=ubuntu@24.04:amd64
+      - run: juju bootstrap localhost ci
+      - run: charmcraft pack --destructive-mode --platform=ubuntu@${{ matrix.base }}:amd64
       - name: Run the required integration matrix
         env:
-          CHARM_PATH: ${{ github.workspace }}/bitcoin-rpc_ubuntu@24.04-amd64.charm
+          CHARM_PATH: ${{ github.workspace }}/bitcoin-rpc_ubuntu@${{ matrix.base }}-amd64.charm
+          JUJU_CONTROLLER: ci
           BITCOIN_VERSION: ${{ inputs.bitcoin_version }}
           BITCOIN_UPDATED_VERSION: ${{ inputs.bitcoin_updated_version }}
           BITCOIN_BINARY_URL: ${{ inputs.bitcoin_binary_url }}
@@ -78,8 +83,8 @@ jobs:
         run: make integration-test
       - uses: actions/upload-artifact@v4
         with:
-          name: tested-charm-${{ inputs.source_sha }}
-          path: bitcoin-rpc_ubuntu@24.04-amd64.charm
+          name: tested-charm-${{ inputs.source_sha }}-${{ matrix.base }}
+          path: bitcoin-rpc_ubuntu@${{ matrix.base }}-amd64.charm
           if-no-files-found: error
       - name: Diagnostics
         if: always()

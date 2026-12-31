@@ -19,6 +19,13 @@ on:
 jobs:
   charm-tests:
     runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      # The Python versions of the supported Ubuntu bases.
+      matrix:
+        python: ['3.12', '3.14']
+    env:
+      UV_PYTHON: ${{ matrix.python }}
     steps:
       - uses: actions/checkout@v6
         with:
@@ -28,12 +35,19 @@ jobs:
         run: test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
       - uses: actions/setup-python@v6
         with:
-          python-version: '3.12'
+          python-version: ${{ matrix.python }}
       - uses: astral-sh/setup-uv@v6
-      - run: make charm-test
+      - name: Run format and lint checks
+        if: matrix.python == '3.12'
+        run: make fmt-test lint-test
+      - run: make unit-test
 
   exact-artifact:
-    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        base: ['24.04', '26.04']
+    runs-on: ubuntu-${{ matrix.base }}
     steps:
       - uses: actions/checkout@v6
         with:
@@ -43,13 +57,13 @@ jobs:
         run: test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
       - uses: astral-sh/setup-uv@v6
       - run: sudo snap install charmcraft --classic
-      - run: sudo charmcraft pack --quiet --destructive-mode --platform ubuntu@24.04:amd64
+      - run: sudo charmcraft pack --quiet --destructive-mode --platform ubuntu@${{ matrix.base }}:amd64
       - name: Verify packed dispatch across Python minor drift
-        run: uv run python tests/verify_artifact_dispatch.py bitcoin-rpc_ubuntu@24.04-amd64.charm
+        run: uv run python tests/verify_artifact_dispatch.py bitcoin-rpc_ubuntu@${{ matrix.base }}-amd64.charm
       - uses: actions/upload-artifact@v4
         with:
-          name: bitcoin-rpc-charm-${{ env.SOURCE_SHA }}
-          path: bitcoin-rpc_ubuntu@24.04-amd64.charm
+          name: bitcoin-rpc-charm-${{ env.SOURCE_SHA }}-${{ matrix.base }}
+          path: bitcoin-rpc_ubuntu@${{ matrix.base }}-amd64.charm
           if-no-files-found: error
 
   summary:

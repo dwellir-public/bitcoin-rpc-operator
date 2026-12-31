@@ -13,22 +13,22 @@ Provide two distinct Bitcoin Core releases in `bitcoin_version` and
 The workflow performs these steps:
 
 1. It checks out the exact commit.
-2. It builds one Ubuntu 24.04 charm artifact.
-3. It deploys that artifact to a temporary model.
-4. It runs the regtest integration contract.
-5. It uploads the tested artifact under a commit-bound name.
+2. It builds one charm artifact for Ubuntu 24.04 and one for Ubuntu 26.04, each on a runner of that version.
+3. It deploys each artifact to a temporary model.
+4. It runs the regtest integration contract on each.
+5. It uploads each tested artifact under a name bound to the commit and the Ubuntu version.
 
 Record the successful workflow run ID.
-Download the artifact and calculate its SHA-256 digest.
+Download both artifacts and calculate their SHA-256 digests.
 
 ```bash
-sha256sum bitcoin-rpc_ubuntu@24.04-amd64.charm
+sha256sum bitcoin-rpc_ubuntu@24.04-amd64.charm bitcoin-rpc_ubuntu@26.04-amd64.charm
 ```
 
-## Publish the tested artifact
+## Publish the tested artifacts
 
 Run `Release Tested Charm` from `main`.
-Provide the source SHA, integration run ID, artifact digest, and channel.
+Provide the source SHA, integration run ID, both artifact digests, and channel.
 
 The workflow enforces these gates:
 
@@ -36,17 +36,23 @@ The workflow enforces these gates:
 - the source commit belongs to `main`;
 - the integration run completed successfully on `main` for the exact source SHA;
 - source tests pass again at that commit;
-- the downloaded artifact name includes the commit;
-- the artifact digest matches the operator-provided digest;
+- each downloaded artifact name includes the commit and the Ubuntu version;
+- each artifact digest matches the operator-provided digest;
 - the `charmhub-release` environment approves publication.
 
-The workflow uploads the existing artifact once.
-It releases that exact Charmhub revision to the selected channel.
+The workflow uploads each existing artifact once, and uploads both before it releases either.
+It releases those exact Charmhub revisions to the selected channel.
 It parses Charmhub status JSON.
-The check binds the revision to the selected channel and Ubuntu 24.04 AMD64 base.
+The check binds each revision to the selected channel and its Ubuntu AMD64 base.
 
-The workflow also creates a GitHub provenance release.
-That release records the source SHA and artifact digest.
+The workflow also attaches both artifacts and one provenance file per base to the unified GitHub release.
+Each `bitcoin-rpc-charm-provenance-<version>.json` records the source SHA, artifact digest and Charmhub revision.
+
+## Recover from a partial failure
+
+Do not re-run a failed release run that already uploaded a file, because Charmhub refuses the same file twice.
+If an upload failed, run `Charm Integration` again and release the new artifacts.
+If `charmcraft release` failed for one base, release the revision from its provenance file with `charmcraft release`.
 
 Do not use the legacy proxy release workflow for charm publication.
 That workflow publishes the Go RPC proxy release assets.

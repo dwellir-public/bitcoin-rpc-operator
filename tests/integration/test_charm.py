@@ -53,7 +53,8 @@ def test_regtest_runtime_metadata_and_actions(charm: Path, juju: jubilant.Juju):
     juju.deploy(
         charm,
         app=APP,
-        base="ubuntu@24.04",
+        # Charmcraft puts the base in the file name: <charm>_ubuntu@<version>-<arch>.charm
+        base=charm.stem.split("_")[1].split("-")[0],
         config={
             "version": VERSION,
             "binary-url": BINARY_URL,
