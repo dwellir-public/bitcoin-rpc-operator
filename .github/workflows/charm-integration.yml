@@ -71,7 +71,7 @@ jobs:
           sudo snap install charmcraft --classic
           sudo snap install astral-uv --classic
       - run: juju bootstrap localhost ci
-      - run: charmcraft pack --destructive-mode --platform=ubuntu@${{ matrix.base }}:amd64
+      - run: sudo charmcraft pack --destructive-mode --platform=ubuntu@${{ matrix.base }}:amd64
       - name: Run the required integration matrix
         env:
           CHARM_PATH: ${{ github.workspace }}/bitcoin-rpc_ubuntu@${{ matrix.base }}-amd64.charm
