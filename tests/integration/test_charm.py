@@ -152,6 +152,10 @@ def test_metadata_upload_uses_secret_without_leaking_it(juju: jubilant.Juju):
     )
     juju.grant_secret(secret, APP)
     juju.config(APP, {"collector-s3-credentials": str(secret)})
+    # The unit stays active until config-changed runs, so wait for the upload itself.
+    juju.wait(
+        lambda _: "yes" in juju.ssh(UNIT, "test -f /tmp/bitcoin-metadata-s3.json && echo yes || true"), timeout=300
+    )
     _wait_active(juju)
 
     captured = _payload(juju, "/tmp/bitcoin-metadata-s3.json")
