@@ -4,7 +4,7 @@ This file provides guidance to agents when working with code in this repository.
 
 ## What this is
 
-A [Juju](https://juju.is/) machine charm (Python, `ops` framework) that installs and operates a Bitcoin Core full node as the `bitcoind` systemd service, plus a `bitcoind-monitor` Prometheus exporter service. It is a machine charm: it runs directly on an Ubuntu 24.04 host and drives it via `apt`, `pip`, `systemctl`, and shelling out to system tools.
+A [Juju](https://juju.is/) machine charm (Python, `ops` framework) that installs and operates a Bitcoin Core full node as the `bitcoind` systemd service, plus a `bitcoind-monitor` Prometheus exporter service. It is a machine charm: it runs directly on an Ubuntu 24.04 or 26.04 host and drives it via `apt`, `pip`, `systemctl`, and shelling out to system tools.
 
 ## Commands
 
@@ -16,7 +16,7 @@ tox -e unit        # pytest + coverage on tests/unit
 tox -e unit -- -k test_name   # single unit test (posargs pass through)
 tox -e integration            # pytest-operator, needs a live Juju controller
 
-charmcraft pack    # build the .charm artifact (build-on Ubuntu 24.04)
+charmcraft pack    # build the .charm artifacts (Ubuntu 24.04 and 26.04)
 ```
 
 `PYTHONPATH` for tests/runtime is `lib:src` (set by tox); `src/` modules import each other flat (`import constants as c`, `import utils`), not as a package.
@@ -28,7 +28,7 @@ charmcraft pack    # build the .charm artifact (build-on Ubuntu 24.04)
 - Keep chain-specific runtime behavior in config and `service-args`. Only add charm logic when a real deployment blocker requires it.
 - Before a release build (`charmcraft pack`), run focused unit tests for the two risk areas: binary download/extraction (`utils.install_bitcoin`) and service-arg handling (`utils.update_service_args`).
 - Releases are unified: one `v<version>` tag (root `VERSION` file) covers charm + proxy. When preparing a release, update `CHANGELOG.md` with a `## [<version>]` section containing both `### Charm` and `### Proxy`; a vertical without changes gets the literal line `No changes this release.` (the release workflow enforces this).
-- `charmcraft pack` builds on Ubuntu 24.04. From a non-Ubuntu host, run it inside an Ubuntu 24.04 container or VM.
+- `charmcraft pack` builds each platform on its own Ubuntu version. In destructive mode, run it in a container or VM of that version.
 
 ## Conventions
 

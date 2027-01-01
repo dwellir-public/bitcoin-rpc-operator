@@ -53,7 +53,8 @@ def test_regtest_runtime_metadata_and_actions(charm: Path, juju: jubilant.Juju):
     juju.deploy(
         charm,
         app=APP,
-        base="ubuntu@24.04",
+        # Charmcraft puts the base in the file name: <charm>_ubuntu@<version>-<arch>.charm
+        base=charm.stem.split("_")[1].split("-")[0],
         config={
             "version": VERSION,
             "binary-url": BINARY_URL,
@@ -151,6 +152,10 @@ def test_metadata_upload_uses_secret_without_leaking_it(juju: jubilant.Juju):
     )
     juju.grant_secret(secret, APP)
     juju.config(APP, {"collector-s3-credentials": str(secret)})
+    # The unit stays active until config-changed runs, so wait for the upload itself.
+    juju.wait(
+        lambda _: "yes" in juju.ssh(UNIT, "test -f /tmp/bitcoin-metadata-s3.json && echo yes || true"), timeout=300
+    )
     _wait_active(juju)
 
     captured = _payload(juju, "/tmp/bitcoin-metadata-s3.json")

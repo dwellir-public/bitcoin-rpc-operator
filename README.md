@@ -298,6 +298,7 @@ The repository lock file defines Python dependencies.
 ```bash
 make charm-test
 make build-charm CHARMCRAFT_ARGS='--platform=ubuntu@24.04:amd64'
+make build-charm CHARMCRAFT_ARGS='--platform=ubuntu@26.04:amd64'
 ```
 
 The integration suite requires an exact built artifact and a disposable controller.

@@ -200,7 +200,7 @@ Deliberately out of scope (v1):
   `lint`, `fmt`. Build injects version metadata via `-ldflags` from the repo-root
   `VERSION` file + git.
 - Cross-compile target is `GOOS=linux GOARCH=amd64`, static (`CGO_ENABLED=0`); the
-  charm host is Ubuntu 24.04 amd64.
+  charm hosts are Ubuntu 24.04 and 26.04 amd64.
 - The proxy is released together with the charm under a single repo version by
   `.github/workflows/release.yml`: GitHub Releases tagged `v<version>` with the
   asset `bitcoin-rpc-proxy-<version>-linux-amd64`. The charm's `rpc-proxy-version`

@@ -14,6 +14,8 @@ PROVENANCE_WRITER = ROOT / ".github" / "scripts" / "write_charm_provenance.py"
 SOURCE_SHA = "1" * 40
 CI_WORKFLOW = ROOT / ".github" / "workflows" / "charm-ci.yml"
 CHARM_RELEASE_WORKFLOW = ROOT / ".github" / "workflows" / "charm-release.yml"
+INTEGRATION_WORKFLOW = ROOT / ".github" / "workflows" / "charm-integration.yml"
+CHARMCRAFT = ROOT / "charmcraft.yaml"
 
 
 def _run(script: Path, payload: object, *args: str) -> subprocess.CompletedProcess[str]:
@@ -245,6 +247,35 @@ def test_charm_publication_requires_unified_release_before_upload():
     assert charmhub_upload < provenance_write == release_attach < charmhub_release
     assert 'gh release create "charm-r' not in all_commands
     assert 'gh release upload "$RELEASE_TAG"' in all_commands
+
+
+def test_release_publishes_every_platform():
+    """A platform left out of the release chain is built but never published, and nothing else fails."""
+    platforms = yaml.safe_load(CHARMCRAFT.read_text(encoding="utf-8"))["platforms"]
+    bases = sorted(platform.removeprefix("ubuntu@").removesuffix(":amd64") for platform in platforms)
+    integration = yaml.safe_load(INTEGRATION_WORKFLOW.read_text(encoding="utf-8"))["jobs"]["integration"]
+    release = yaml.safe_load(CHARM_RELEASE_WORKFLOW.read_text(encoding="utf-8"))["jobs"]["release"]
+
+    assert integration["strategy"]["matrix"]["base"] == bases
+    assert release["env"]["BASES"].split() == bases
+    downloads = [
+        (step["with"]["name"], step["with"]["path"])
+        for step in release["steps"]
+        if step.get("uses", "").startswith("actions/download-artifact@")
+    ]
+    assert downloads == [
+        (f"tested-charm-${{{{ inputs.source_sha }}}}-{base}", f"release-artifact/{base}") for base in bases
+    ]
+    # Digest check, upload, provenance, release and verification each cover every base.
+    for command in (
+        "sha256sum --check",
+        "charmcraft upload",
+        "write_charm_provenance.py",
+        "charmcraft release",
+        "verify_charmhub_release.py",
+    ):
+        (step,) = [step for step in release["steps"] if command in step.get("run", "")]
+        assert "for base in $BASES; do" in step["run"], command
 
 
 def test_provenance_writer_records_exact_artifact_binding(tmp_path):
